@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Study or scroll</title>
+<meta name="claude:search" content="A spin-the-wheel decision game that picks between studying and social media at 2:1 odds. Press Spin and the wheel lands on one of them. A tally counts the results.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e8ecff;--ink:#171b45;--study:#2f49d1;--scroll:#ffb627;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14173a;--ink:#eef0ff;--study:#5b74f0}}
+:root[data-theme="dark"]{--bg:#14173a;--ink:#eef0ff;--study:#5b74f0}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;text-align:center;padding:24px 16px}
+h1{font-size:2.4rem;font-weight:800;margin:0 0 4px}
+.stage{position:relative;width:min(300px,80vw);margin:28px auto 20px}
+.pin{position:absolute;top:-12px;left:50%;transform:translateX(-50%);border:14px solid transparent;border-top:26px solid var(--ink);z-index:1}
+#wheel{aspect-ratio:1;border-radius:50%;border:8px solid var(--ink);position:relative;background:conic-gradient(var(--study) 0 240deg,var(--scroll) 240deg 360deg);transition:transform 3.5s cubic-bezier(.15,.75,.15,1)}
+#wheel span{position:absolute;font-weight:800;font-size:1.3rem;transform:translate(-50%,-50%)}
+button{font:800 1.3rem inherit;font-family:inherit;background:var(--ink);color:var(--bg);border:0;border-radius:40px;padding:14px 48px;cursor:pointer}
+button:disabled{opacity:.5}
+button:focus-visible{outline:4px solid var(--scroll);outline-offset:3px}
+#result{font-size:1.5rem;font-weight:800;min-height:2.6em;margin:18px 0 0}
+#cards{display:flex;gap:10px;justify-content:center;margin:88px 0 70px}
+#cards button{width:92px;height:134px;padding:0;border-radius:12px;font-size:1.1rem;border:5px solid var(--ink);background:repeating-linear-gradient(45deg,var(--study) 0 8px,var(--ink) 8px 16px);color:#fff}
+#cards button.study{background:var(--study)}
+#cards button.social{background:var(--scroll);color:#171b45}
+#cards button:disabled{opacity:.45}
+#cards button.picked{opacity:1;transform:translateY(-12px)}
+nav{flex-wrap:wrap;display:flex;gap:8px;justify-content:center}
+nav button{font-size:1rem;padding:8px 18px;background:none;color:var(--ink);border:3px solid var(--ink)}
+nav button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+[hidden]{display:none!important}
+.face{width:180px;height:180px;margin:88px auto 52px;display:grid;place-items:center;font-weight:800;border:8px solid var(--ink);background:var(--study);color:#fff;transition:transform 1s}
+#die{border-radius:32px;font-size:5rem}
+#coin{border-radius:50%;font-size:2rem}
+.face.social{background:var(--scroll);color:#171b45}
+@media(prefers-reduced-motion:reduce){#wheel,.face{transition:none}}
+</style>
+</head>
+<body>
+<h1>Study or scroll?</h1>
+<p>Study 2 : social media 1</p>
+<nav aria-label="Game mode"><button data-mode="wheel" aria-pressed="true">Wheel</button><button data-mode="die" aria-pressed="false">Die</button><button data-mode="coin" aria-pressed="false">Coin</button><button data-mode="card" aria-pressed="false">Cards</button></nav>
+<p id="rule">Two thirds of the wheel is study.</p>
+<div id="cards" hidden><button aria-label="Card 1"></button><button aria-label="Card 2"></button><button aria-label="Card 3"></button></div>
+<div class="face" id="die" hidden>?</div>
+<div class="face" id="coin" hidden>?</div>
+<div class="stage" id="wheelStage">
+  <div class="pin"></div>
+  <div id="wheel">
+    <span style="left:72%;top:63%;color:#fff">Study</span>
+    <span style="left:28%;top:37%;color:#171b45">Social</span>
+  </div>
+</div>
+<button id="spin">Spin</button>
+<p id="result" aria-live="polite"></p>
+<p id="tally">Study: 0, social media: 0</p>
+<script>
+const wheel=document.getElementById('wheel'),btn=document.getElementById('spin'),result=document.getElementById('result');
+let turn=0,study=0,social=0,mode='wheel',spins=0;
+const $=id=>document.getElementById(id);
+const modes={wheel:['Spin','Two thirds of the wheel is study.'],die:['Roll','Roll 1 to 4: study. Roll 5 or 6: social media.'],coin:['Flip','This coin is weighted to land on study 2 times in 3.']};
+modes.card=['Shuffle','Pick a card. Two say study, one says social media.'];
+const tabs=document.querySelectorAll('nav button'),cards=[...document.querySelectorAll('#cards button')];
+let deck=[];
+function deal(){
+  deck=[true,true,true];deck[Math.floor(Math.random()*3)]=false;
+  cards.forEach((c,i)=>{c.disabled=false;c.className='';c.textContent='';c.setAttribute('aria-label',`Card ${i+1}`);});
+  $('result').textContent='';
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const lock=on=>[...cards,...tabs,btn].forEach(el=>el.disabled=on);
+  lock(true);
+  cards.forEach((c,i)=>c.animate(
+    [0,1,2,3].map(step=>{
+      const x=(((i+step)%3)-i)*102;
+      return{transform:`translate(${x}px,${step%3?(i-1)*22:0}px) rotate(${step%3?(i-1)*8:0}deg)`};
+    }),
+    {duration:600,easing:'ease-in-out'}
+  ));
+  setTimeout(()=>lock(false),620);
+}
+cards.forEach((card,i)=>card.onclick=()=>{
+  cards.forEach((c,j)=>{c.disabled=true;c.className=deck[j]?'study':'social';c.textContent=deck[j]?'Study':'Social';c.removeAttribute('aria-label');});
+  card.classList.add('picked');
+  deck[i]?study++:social++;
+  result.textContent=deck[i]?'Study time. Open the books.':'Social media wins. Set a timer first.';
+  $('tally').textContent=`Study: ${study}, social media: ${social}`;
+});
+tabs.forEach(t=>t.onclick=()=>{
+  mode=t.dataset.mode;
+  tabs.forEach(x=>x.setAttribute('aria-pressed',x===t));
+  $('wheelStage').hidden=mode!=='wheel';$('die').hidden=mode!=='die';$('coin').hidden=mode!=='coin';$('cards').hidden=mode!=='card';
+  if(mode==='card')deal();
+  [btn.textContent,$('rule').textContent]=modes[mode];
+  result.textContent='';
+});
+btn.onclick=()=>{
+  if(mode==='card'){deal();return;}
+  const m=mode,roll=1+Math.floor(Math.random()*6);
+  let angle=Math.random()*360;
+  if(m==='wheel'){
+    turn=Math.ceil(turn/360)*360+1800+(360-angle);
+    wheel.style.transform=`rotate(${turn}deg)`;
+  }else{
+    angle=roll<=4?0:300;
+    spins++;
+    $(m).textContent='?';$(m).className='face';
+    $(m).style.transform=m==='die'?`rotate(${spins*720}deg)`:`rotateY(${spins*1800}deg)`;
+  }
+  btn.disabled=true;tabs.forEach(t=>t.disabled=true);result.textContent='';
+  const wait=matchMedia('(prefers-reduced-motion:reduce)').matches?0:3600;
+  setTimeout(()=>{
+    const s=angle<240;
+    s?study++:social++;
+    if(m!=='wheel'){$(m).textContent=m==='die'?roll:s?'Study':'Social';$(m).classList.toggle('social',!s);}
+    tabs.forEach(t=>t.disabled=false);
+    result.textContent=s?'Study time. Open the books.':'Social media wins. Set a timer first.';
+    document.getElementById('tally').textContent=`Study: ${study}, social media: ${social}`;
+    btn.disabled=false;
+  },m==='wheel'?wait:Math.min(wait,1100));
+};
+</script>
+</body>
+</html>
